@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Patientensim – Browsergame Prototyp</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background: #f7f9fc;
+            color: #333;
+        }
+        header {
+            background: #0a6efd;
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        main {
+            max-width: 800px;
+            margin: 20px auto;
+            background: white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            border-radius: 8px;
+            padding: 20px;
+        }
+        h1, h2, h3 {
+            margin-top: 0;
+        }
+        .section {
+            margin-bottom: 24px;
+        }
+        .vital-list, .action-list, .test-list {
+            list-style: none;
+            padding: 0;
+        }
+        .action-list li, .test-list li {
+            margin-bottom: 10px;
+        }
+        button {
+            padding: 10px 16px;
+            font-size: 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button.action {
+            background: #198754;
+            color: white;
+        }
+        button.test {
+            background: #6c757d;
+            color: white;
+        }
+        button.treatment {
+            background: #d63384;
+            color: white;
+        }
+        button.start {
+            background: #0d6efd;
+            color: white;
+        }
+        .disabled {
+            opacity: 0.6;
+            pointer-events: none;
+        }
+        .log {
+            background: #f1f3f5;
+            border-radius: 4px;
+            padding: 10px;
+            max-height: 200px;
+            overflow-y: auto;
+            margin-top: 12px;
+            white-space: pre-line;
+        }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Patientensim – Browsergame Prototyp</h1>
+</header>
+<main>
+    <div id="intro" class="section">
+        <p>Willkommen bei unserer browserbasierten Patientensimulation! Du übernimmst sowohl die Rolle des
+        Rettungsdienstes als auch des Krankenhaus‑Teams. Drücke auf <strong>Spiel starten</strong>, um mit einem zufälligen Notfall zu beginnen.</p>
+        <button id="startBtn" class="start">Spiel starten</button>
+    </div>
+    <div id="caseInfo" class="section" style="display:none;">
+        <h2 id="caseTitle"></h2>
+        <div><strong>Symptome:</strong> <span id="symptoms"></span></div>
+        <div><strong>Vitalparameter:</strong>
+            <ul id="vitals" class="vital-list"></ul>
+        </div>
+    </div>
+    <div id="prehospital" class="section" style="display:none;">
+        <h3>Präklinische Versorgung</h3>
+        <p>Wähle die Maßnahmen, die du durchführen möchtest:</p>
+        <ul id="actionList" class="action-list"></ul>
+        <button id="toHospitalBtn" class="start disabled">Weiter ins Krankenhaus</button>
+        <div id="preLog" class="log"></div>
+    </div>
+    <div id="hospital" class="section" style="display:none;">
+        <h3>Diagnostik im Krankenhaus</h3>
+        <p>Führe Tests durch, um die Verdachtsdiagnose zu bestätigen:</p>
+        <ul id="testList" class="test-list"></ul>
+        <button id="treatmentBtn" class="treatment disabled">Therapie durchführen</button>
+        <div id="diagLog" class="log"></div>
+    </div>
+    <div id="summary" class="section" style="display:none;">
+        <h3>Behandlungszusammenfassung</h3>
+        <div id="summaryLog" class="log"></div>
+        <button id="restartBtn" class="start">Neuen Fall starten</button>
+    </div>
+</main>
+
+<script>
+    // Datendefinition für die Krankheitsfälle
+    const cases = [
+        {
+            name: "Herzinfarkt",
+            symptoms: ["starke Brustschmerzen", "Atemnot", "Übelkeit"],
+            vitals: {"Herzfrequenz": 110, "Blutdruck": "90/60 mmHg", "Sauerstoffsättigung": 88},
+            prehospitalActions: ["Sauerstoffgabe", "Aspirin verabreichen", "Venösen Zugang legen"],
+            hospitalTests: {"EKG": "ST-Streckenhebung in Ableitung II, III, aVF", "Troponin": "deutlich erhöht"},
+            treatment: "Koronarangiographie mit Stentimplantation und Medikation"
+        },
+        {
+            name: "Schädel-Hirn-Trauma",
+            symptoms: ["Bewusstseinsstörung", "Kopfschmerzen", "Übelkeit"],
+            vitals: {"Herzfrequenz": 70, "Blutdruck": "140/90 mmHg", "Sauerstoffsättigung": 95},
+            prehospitalActions: ["Immobilisation der Halswirbelsäule", "Sauerstoffgabe", "Blutdruckkontrolle"],
+            hospitalTests: {"CT-Kopf": "Subdurales Hämatom"},
+            treatment: "Neurochirurgische Versorgung und Überwachung auf der Intensivstation"
+        },
+        {
+            name: "Oberschenkelfraktur",
+            symptoms: ["starke Schmerzen", "Beinverkürzung", "Beinfehlstellung"],
+            vitals: {"Herzfrequenz": 90, "Blutdruck": "120/80 mmHg", "Sauerstoffsättigung": 97},
+            prehospitalActions: ["Schmerzmedikation", "Schienen des Beins", "IV-Zugang"],
+            hospitalTests: {"Röntgen": "transversale Femurfraktur"},
+            treatment: "Operative Osteosynthese und Rehabilitationsprogramm"
+        },
+        {
+            name: "Ischämischer Schlaganfall",
+            symptoms: ["Sprachstörung", "Halbseitige Lähmung", "Gesichtslähmung"],
+            vitals: {"Herzfrequenz": 85, "Blutdruck": "160/100 mmHg", "Sauerstoffsättigung": 93},
+            prehospitalActions: ["Schneller Transport in Stroke Unit", "Blutzuckerkontrolle", "Vitalzeichenüberwachung"],
+            hospitalTests: {"CT/MRT": "durchblutungsbedingter Infarkt im Media-Territorium"},
+            treatment: "Thrombolyse oder mechanische Thrombektomie"
+        }
+    ];
+
+    let currentCase;
+    let selectedActions = new Set();
+    let performedTests = new Set();
+
+    const startBtn = document.getElementById('startBtn');
+    const toHospitalBtn = document.getElementById('toHospitalBtn');
+    const treatmentBtn = document.getElementById('treatmentBtn');
+    const restartBtn = document.getElementById('restartBtn');
+
+    startBtn.addEventListener('click', startGame);
+    toHospitalBtn.addEventListener('click', goToHospital);
+    treatmentBtn.addEventListener('click', performTreatment);
+    restartBtn.addEventListener('click', startGame);
+
+    function startGame() {
+        // Reset state
+        selectedActions.clear();
+        performedTests.clear();
+        document.getElementById('preLog').textContent = '';
+        document.getElementById('diagLog').textContent = '';
+        document.getElementById('summaryLog').textContent = '';
+        treatmentBtn.classList.add('disabled');
+        toHospitalBtn.classList.add('disabled');
+
+        // Select random case
+        currentCase = cases[Math.floor(Math.random() * cases.length)];
+
+        // Hide intro, show case info and prehospital section
+        document.getElementById('intro').style.display = 'none';
+        document.getElementById('caseInfo').style.display = 'block';
+        document.getElementById('prehospital').style.display = 'block';
+        document.getElementById('hospital').style.display = 'none';
+        document.getElementById('summary').style.display = 'none';
+
+        // Populate case info
+        document.getElementById('caseTitle').textContent = currentCase.name;
+        document.getElementById('symptoms').textContent = currentCase.symptoms.join(', ');
+        const vitalsUl = document.getElementById('vitals');
+        vitalsUl.innerHTML = '';
+        Object.entries(currentCase.vitals).forEach(([key, val]) => {
+            const li = document.createElement('li');
+            li.textContent = `${key}: ${val}`;
+            vitalsUl.appendChild(li);
+        });
+
+        // Populate prehospital actions
+        const actionList = document.getElementById('actionList');
+        actionList.innerHTML = '';
+        currentCase.prehospitalActions.forEach(action => {
+            const li = document.createElement('li');
+            const btn = document.createElement('button');
+            btn.classList.add('action');
+            btn.textContent = action;
+            btn.addEventListener('click', () => performAction(btn, action));
+            li.appendChild(btn);
+            actionList.appendChild(li);
+        });
+    }
+
+    function performAction(button, action) {
+        if (selectedActions.has(action)) return;
+        selectedActions.add(action);
+        // Log action
+        const log = document.getElementById('preLog');
+        log.textContent += `\u2022 Durchführung: ${action}\n`;
+        button.classList.add('disabled');
+        // Enable continue if at least one action done
+        toHospitalBtn.classList.remove('disabled');
+    }
+
+    function goToHospital() {
+        // Hide prehospital, show hospital
+        document.getElementById('prehospital').style.display = 'none';
+        document.getElementById('hospital').style.display = 'block';
+
+        // Populate hospital tests
+        const testList = document.getElementById('testList');
+        testList.innerHTML = '';
+        Object.entries(currentCase.hospitalTests).forEach(([testName, result]) => {
+            const li = document.createElement('li');
+            const btn = document.createElement('button');
+            btn.classList.add('test');
+            btn.textContent = testName;
+            btn.addEventListener('click', () => performTest(btn, testName, result));
+            li.appendChild(btn);
+            testList.appendChild(li);
+        });
+    }
+
+    function performTest(button, testName, result) {
+        if (performedTests.has(testName)) return;
+        performedTests.add(testName);
+        // Log test result
+        const log = document.getElementById('diagLog');
+        log.textContent += `\u2022 ${testName}: ${result}\n`;
+        button.classList.add('disabled');
+        // Enable treatment button when all tests done
+        if (performedTests.size === Object.keys(currentCase.hospitalTests).length) {
+            treatmentBtn.classList.remove('disabled');
+        }
+    }
+
+    function performTreatment() {
+        // Hide hospital, show summary
+        document.getElementById('hospital').style.display = 'none';
+        document.getElementById('summary').style.display = 'block';
+        // Summarize
+        let summary = '';
+        summary += `Fall: ${currentCase.name}\n`;
+        summary += 'Durchgeführte Maßnahmen:\n';
+        selectedActions.forEach(action => {
+            summary += `  - ${action}\n`;
+        });
+        summary += '\nDurchgeführte Diagnostik:\n';
+        performedTests.forEach(test => {
+            summary += `  - ${test}\n`;
+        });
+        summary += `\nTherapie: ${currentCase.treatment}\n`;
+        summary += '\nPatient stabilisiert – gut gemacht!';
+        document.getElementById('summaryLog').textContent = summary;
+    }
+</script>
+</body>
+</html>
